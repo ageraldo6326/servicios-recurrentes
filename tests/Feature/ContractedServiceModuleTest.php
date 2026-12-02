@@ -272,9 +272,9 @@ class ContractedServiceModuleTest extends TestCase
             }
         }
 
-        Livewire::actingAs(auth()->user())
+        $component = Livewire::actingAs(auth()->user())
             ->test(ContractedServicesIndex::class)
-            ->call('showPaymentHistory', $service->id)
+            ->call('togglePaymentHistory', $service->id)
             ->assertSet('selectedServiceId', $service->id)
             ->assertViewHas('paymentHistory', function ($history): bool {
                 return $history->count() === 10
@@ -284,12 +284,33 @@ class ContractedServiceModuleTest extends TestCase
                     && $history->first()['show_total'] === true
                     && $history->last()['received_at'] === '03/10/2026';
             })
-            ->assertSee('Historial de pagos')
+            ->assertSee('Últimos 10 pagos')
             ->assertSee('Monto aplicado al servicio')
             ->assertSee('USD 75.00')
             ->assertSee('Total del pago recibido')
             ->assertDontSee('02/10/2026')
             ->assertDontSee('01/10/2026');
+
+        $component
+            ->call('togglePaymentHistory', $service->id)
+            ->assertSet('selectedServiceId', null)
+            ->assertDontSee('Últimos 10 pagos');
+    }
+
+    public function test_payment_history_expander_explains_when_a_service_has_no_linked_payments(): void
+    {
+        [$client, $catalogService, $provider] = $this->entities();
+        $service = ContractedService::create([
+            ...$this->payload($client, $catalogService, $provider),
+            'status' => ContractedServiceStatus::Active,
+        ]);
+
+        Livewire::actingAs(auth()->user())
+            ->test(ContractedServicesIndex::class)
+            ->call('togglePaymentHistory', $service->id)
+            ->assertSet('selectedServiceId', $service->id)
+            ->assertSee('Este servicio aún no tiene pagos vinculados')
+            ->assertSee('El historial se mostrará cuando un pago sea asignado a uno de los cobros de este servicio.');
     }
 
     public function test_follow_up_dashboard_always_lists_an_unpaid_charge_from_a_previous_period(): void

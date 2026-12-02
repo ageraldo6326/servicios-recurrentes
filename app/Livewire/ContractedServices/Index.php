@@ -70,6 +70,17 @@ class Index extends Component
         $this->selectedServiceId = $serviceId;
     }
 
+    public function togglePaymentHistory(int $serviceId): void
+    {
+        if ($this->selectedServiceId === $serviceId) {
+            $this->selectedServiceId = null;
+
+            return;
+        }
+
+        $this->showPaymentHistory($serviceId);
+    }
+
     public function closePaymentHistory(): void
     {
         $this->selectedServiceId = null;
