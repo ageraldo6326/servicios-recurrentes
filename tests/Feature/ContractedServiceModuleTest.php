@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ChargeStatus;
 use App\Enums\ContractedServiceStatus;
+use App\Enums\PaymentStatus;
 use App\Livewire\ContractedServices\Index as ContractedServicesIndex;
 use App\Livewire\Dashboard\FollowUp;
 use App\Models\CatalogService;
@@ -221,6 +222,74 @@ class ContractedServiceModuleTest extends TestCase
             ->assertSee('Cliente servicio encontrado')
             ->assertSee('Servidor dedicado con referencia ALFA-900 para la sede central.')
             ->assertDontSee('Cliente servicio no encontrado');
+    }
+
+    public function test_payment_history_lists_the_latest_ten_payments_allocated_to_the_selected_service(): void
+    {
+        [$client, $catalogService, $provider] = $this->entities();
+        $service = ContractedService::create([
+            ...$this->payload($client, $catalogService, $provider),
+            'status' => ContractedServiceStatus::Active,
+        ]);
+        $otherCatalogService = CatalogService::create(['name' => 'VPS', 'is_active' => true]);
+        $otherService = ContractedService::create([
+            ...$this->payload($client, $otherCatalogService, $provider),
+            'status' => ContractedServiceStatus::Active,
+        ]);
+        $charge = Charge::create([
+            'contracted_service_id' => $service->id,
+            'status' => ChargeStatus::Paid,
+            'amount' => 500,
+            'currency' => 'USD',
+            'due_date' => '2026-10-15',
+        ]);
+        $otherCharge = Charge::create([
+            'contracted_service_id' => $otherService->id,
+            'status' => ChargeStatus::Paid,
+            'amount' => 50,
+            'currency' => 'USD',
+            'due_date' => '2026-10-15',
+        ]);
+
+        foreach (range(1, 12) as $day) {
+            $allocatedAmount = $day === 12 ? 75 : $day;
+            $payment = Payment::create([
+                'amount' => $day === 12 ? 125 : $allocatedAmount,
+                'currency' => 'USD',
+                'received_at' => sprintf('2026-10-%02d', $day),
+                'status' => PaymentStatus::Validated,
+            ]);
+            $payment->charges()->attach($charge, [
+                'amount' => $allocatedAmount,
+                'currency' => 'USD',
+            ]);
+
+            if ($day === 12) {
+                $payment->charges()->attach($otherCharge, [
+                    'amount' => 50,
+                    'currency' => 'USD',
+                ]);
+            }
+        }
+
+        Livewire::actingAs(auth()->user())
+            ->test(ContractedServicesIndex::class)
+            ->call('showPaymentHistory', $service->id)
+            ->assertSet('selectedServiceId', $service->id)
+            ->assertViewHas('paymentHistory', function ($history): bool {
+                return $history->count() === 10
+                    && $history->first()['received_at'] === '12/10/2026'
+                    && $history->first()['allocations'] === [['currency' => 'USD', 'amount' => 75.0]]
+                    && $history->first()['total_amount'] === 125.0
+                    && $history->first()['show_total'] === true
+                    && $history->last()['received_at'] === '03/10/2026';
+            })
+            ->assertSee('Historial de pagos')
+            ->assertSee('Monto aplicado al servicio')
+            ->assertSee('USD 75.00')
+            ->assertSee('Total del pago recibido')
+            ->assertDontSee('02/10/2026')
+            ->assertDontSee('01/10/2026');
     }
 
     public function test_follow_up_dashboard_always_lists_an_unpaid_charge_from_a_previous_period(): void
