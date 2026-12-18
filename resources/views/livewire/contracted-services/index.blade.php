@@ -46,7 +46,14 @@
                                         {{ $selectedService?->is($service) ? 'Cerrar historial' : 'Historial' }}
                                     </button>
                                     <a class="font-bold text-brand hover:underline" href="{{ route('contracted-services.edit', $service) }}">Editar</a>
-                                    <form class="inline" method="post" action="{{ route('contracted-services.destroy', $service) }}">@csrf @method('delete')<button class="font-bold text-red-600 hover:underline" onclick="return confirm('¿Eliminar este servicio contratado?')">Borrar</button></form>
+                                    @if($service->status->value === 'active')
+                                        <form class="inline-flex items-center gap-2" method="post" action="{{ route('contracted-services.cancel', $service) }}">
+                                            @csrf
+                                            <input class="input mt-0 w-36 py-1.5 text-xs" name="cancellation_reason" placeholder="Razón de cancelación" required aria-label="Razón de cancelación para {{ $service->client->name }}">
+                                            <button class="font-bold text-red-600 hover:underline" onclick="return confirm('¿Cancelar este servicio inmediatamente?')">Cancelar</button>
+                                        </form>
+                                    @endif
+                                    <form class="inline" method="post" action="{{ route('contracted-services.destroy', $service) }}">@csrf @method('delete')<button class="font-bold text-muted hover:text-red-600 hover:underline" onclick="return confirm('¿Eliminar este servicio contratado? Solo se puede borrar si no tiene historial.')">Borrar</button></form>
                                 </div>
                             </td>
                         </tr>
@@ -74,7 +81,14 @@
                             {{ $selectedService?->is($service) ? 'Cerrar historial' : 'Historial de pagos' }}
                         </button>
                         <a class="button-secondary" href="{{ route('contracted-services.edit', $service) }}">Editar servicio</a>
-                        <form class="sm:col-span-2" method="post" action="{{ route('contracted-services.destroy', $service) }}">@csrf @method('delete')<button class="w-full py-2 text-sm font-bold text-red-600" onclick="return confirm('¿Eliminar este servicio contratado?')">Borrar</button></form>
+                        @if($service->status->value === 'active')
+                            <form class="grid gap-2 sm:col-span-2 sm:grid-cols-[1fr_auto]" method="post" action="{{ route('contracted-services.cancel', $service) }}">
+                                @csrf
+                                <input class="input mt-0" name="cancellation_reason" placeholder="Razón de cancelación" required aria-label="Razón de cancelación para {{ $service->client->name }}">
+                                <button class="py-2 text-sm font-bold text-red-600" onclick="return confirm('¿Cancelar este servicio inmediatamente?')">Cancelar servicio</button>
+                            </form>
+                        @endif
+                        <form class="sm:col-span-2" method="post" action="{{ route('contracted-services.destroy', $service) }}">@csrf @method('delete')<button class="w-full py-2 text-sm font-bold text-muted hover:text-red-600" onclick="return confirm('¿Eliminar este servicio contratado? Solo se puede borrar si no tiene historial.')">Borrar registro</button></form>
                     </div>
                     @if($selectedService?->is($service))
                         <div class="-mx-4 -mb-4 mt-4">
